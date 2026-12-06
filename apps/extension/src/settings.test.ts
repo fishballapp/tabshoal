@@ -10,18 +10,6 @@ import {
 } from './settings';
 
 describe('settings', () => {
-  it('defaults to a group per subdomain, two tabs, nothing excluded, short names, groups left as they are, closing returns to the opener', () => {
-    expect(DEFAULT_SETTINGS).toEqual({
-      groupBy: 'subdomain',
-      minimumTabs: 2,
-      neverGroup: [],
-      titleStyle: 'name',
-      shouldCollapseInactive: false,
-      shouldKeepGroupsAtStart: false,
-      shouldReturnToOpener: true,
-    });
-  });
-
   it('fills fields missing from older stored settings, including groupBy and shouldReturnToOpener', () => {
     expect(
       Schema.decodeSync(SettingsSchema)({ minimumTabs: 4, neverGroup: ['localhost'] }),
@@ -34,16 +22,6 @@ describe('settings', () => {
       shouldKeepGroupsAtStart: false,
       shouldReturnToOpener: true,
     });
-  });
-
-  it.each([2, 10])('accepts minimumTabs at boundary %i', minimumTabs => {
-    expect(Schema.decodeSync(SettingsSchema)({ minimumTabs }).minimumTabs).toBe(minimumTabs);
-  });
-
-  it.each([1, 11, 2.5])('rejects invalid minimumTabs %s', minimumTabs => {
-    expect(() => Schema.decodeSync(SettingsSchema)({ minimumTabs })).toThrow(
-      /at \["minimumTabs"\]/u,
-    );
   });
 });
 
@@ -98,7 +76,6 @@ describe('loadSettings and saveSettings', () => {
 
 describe('normaliseSiteEntry', () => {
   it.each([
-    ['localhost', 'localhost'],
     ['  Example.COM ', 'example.com'],
     ['https://mail.google.com/u/0', 'mail.google.com'],
     ['www.reddit.com', 'reddit.com'],

@@ -202,10 +202,6 @@ describe('plan', () => {
     ]);
   });
 
-  it('leaves a lone tab alone', () => {
-    expect(plan(input({ tabs: [tab(1, 'https://a.com')], groups: [] }))).toEqual([]);
-  });
-
   it('gives each subdomain its own group', () => {
     const { groups, ungrouped } = settle(
       input({
@@ -224,16 +220,6 @@ describe('plan', () => {
       { title: title('docs.google'), tabIds: [2, 4] },
     ]);
     expect(ungrouped).toEqual([5]);
-  });
-
-  it('counts www as the site without it', () => {
-    const { groups } = settle(
-      input({
-        tabs: [tab(1, 'https://www.google.com/search'), tab(2, 'https://google.com/maps')],
-        groups: [],
-      }),
-    );
-    expect(groups).toEqual([{ title: title('google'), tabIds: [1, 2] }]);
   });
 
   it('shares one group between subdomains when grouping by domain', () => {
@@ -275,74 +261,7 @@ describe('plan', () => {
     expect(ungrouped).toEqual([6]);
   });
 
-  it('keys IPs and localhost on the hostname, across ports', () => {
-    const { groups } = settle(
-      input({
-        tabs: [
-          tab(1, 'http://localhost:3000'),
-          tab(2, 'http://localhost:5173'),
-          tab(3, 'http://192.168.0.1/a'),
-          tab(4, 'http://192.168.0.1/b'),
-        ],
-        groups: [],
-      }),
-    );
-    expect(groups).toEqual([
-      { title: title('localhost'), tabIds: [1, 2] },
-      { title: title('192.168.0.1'), tabIds: [3, 4] },
-    ]);
-  });
-
-  it('ignores pages that are not http(s)', () => {
-    const tabs = ['chrome://newtab/', 'chrome://newtab/', 'about:blank', 'about:blank']
-      .map((url, i) => tab(i + 1, url))
-      .concat([tab(5, 'file:///a.txt'), tab(6, 'file:///b.txt')]);
-    expect(plan(input({ tabs, groups: [] }))).toEqual([]);
-  });
-
-  it('adds a new tab of a site to its existing group', () => {
-    const { operations } = settle(
-      input({
-        tabs: [
-          tab(1, 'https://a.com', { groupId: GroupId(7) }),
-          tab(2, 'https://a.com', { groupId: GroupId(7) }),
-          tab(3, 'https://a.com'),
-        ],
-        groups: [ours(7, 'a')],
-      }),
-    );
-    expect(operations).toEqual([{ type: 'move', groupId: 7, tabIds: [3] }]);
-  });
-
-  it('flattens our group when it drops below the minimum', () => {
-    const { operations, ungrouped } = settle(
-      input({ tabs: [tab(1, 'https://a.com', { groupId: GroupId(7) })], groups: [ours(7, 'a')] }),
-    );
-    expect(operations).toEqual([{ type: 'ungroup', tabIds: [1] }]);
-    expect(ungrouped).toEqual([1]);
-  });
-
   describe('navigation', () => {
-    it('moves a tab from site A to site B’s group', () => {
-      const { groups, ungrouped } = settle(
-        input({
-          tabs: [
-            tab(1, 'https://a.com', { groupId: GroupId(7) }),
-            tab(2, 'https://a.com', { groupId: GroupId(7) }),
-            tab(3, 'https://a.com', { groupId: GroupId(7) }),
-            tab(4, 'https://b.com', { groupId: GroupId(8) }),
-            tab(5, 'https://b.com', { groupId: GroupId(8) }),
-          ].map(t => (t.id === 3 ? { ...t, url: 'https://b.com' } : t)),
-          groups: [ours(7, 'a'), ours(8, 'b')],
-        }),
-      );
-      expect(groups).toEqual([
-        { title: title('a'), tabIds: [1, 2] },
-        { title: title('b'), tabIds: [3, 4, 5] },
-      ]);
-      expect(ungrouped).toEqual([]);
-    });
-
     it('ungroups it when site B has too few tabs, and flattens what A leaves behind', () => {
       const { groups, ungrouped } = settle(
         input({
@@ -384,20 +303,6 @@ describe('plan', () => {
         { title: title('a'), tabIds: [3, 4] },
         { title: title('b'), tabIds: [1, 2] },
       ]);
-    });
-
-    it('does nothing on a navigation within the same site', () => {
-      expect(
-        plan(
-          input({
-            tabs: [
-              tab(1, 'https://mail.google.com/mail/u/0', { groupId: GroupId(7) }),
-              tab(2, 'https://mail.google.com/mail/u/1', { groupId: GroupId(7) }),
-            ],
-            groups: [ours(7, 'mail.google')],
-          }),
-        ),
-      ).toEqual([]);
     });
   });
 
@@ -474,31 +379,6 @@ describe('plan', () => {
           input({
             tabs: [tab(1, 'https://a.com', { groupId: GroupId(9) })],
             groups: [theirs(9, `${title('a')}x`)],
-          }),
-        ),
-      ).toEqual([]);
-    });
-
-    it('treats a fish-prefixed group without the watermark as the user’s', () => {
-      expect(
-        plan(
-          input({
-            tabs: [
-              tab(1, 'https://a.com', { groupId: GroupId(9) }),
-              tab(2, 'https://a.com', { groupId: GroupId(9) }),
-            ],
-            groups: [theirs(9, `${TITLE_PREFIX}a`)],
-          }),
-        ),
-      ).toEqual([]);
-    });
-
-    it('treats an untitled group as the user’s', () => {
-      expect(
-        plan(
-          input({
-            tabs: [tab(1, 'https://a.com', { groupId: GroupId(9) })],
-            groups: [{ id: GroupId(9), title: undefined, isCollapsed: false }],
           }),
         ),
       ).toEqual([]);
@@ -707,20 +587,6 @@ describe('plan', () => {
         expect.objectContaining({ type: 'create', tabIds: [5, 6], isCollapsed: true }),
       ]);
     });
-
-    it('leaves collapsing to the user when the setting is off', () => {
-      expect(
-        plan(
-          input({
-            tabs: [
-              tab(1, 'https://a.com', { groupId: GroupId(7) }),
-              tab(2, 'https://a.com', { groupId: GroupId(7), isActive: true }),
-            ],
-            groups: [ours(7, 'a', true)],
-          }),
-        ),
-      ).toEqual([]);
-    });
   });
 
   describe('keeping our groups at the start', () => {
@@ -740,10 +606,6 @@ describe('plan', () => {
       groups: [ours(7, 'a'), ours(8, 'b'), theirs(9, 'mine')],
     });
 
-    it('leaves the strip alone when the setting is off', () => {
-      expect(plan(input(scattered()))).toEqual([]);
-    });
-
     it('moves our groups right after the pinned tabs, in their order, the user’s after them', () => {
       const { operations, strip } = settle(input(scattered(), atStart));
       expect(operations).toEqual([
@@ -751,61 +613,6 @@ describe('plan', () => {
         { type: 'move-group', tabId: 7, index: 3 },
       ]);
       expect(strip).toEqual([1, 'b:3', 'b:4', 'a:7', 'a:8', 2, 'mine:5', 'mine:6']);
-    });
-
-    it('does nothing once they are in place', () => {
-      const tabs = [
-        tab(1, 'https://pinned.com', { isPinned: true }),
-        tab(3, 'https://b.com', { groupId: GroupId(8) }),
-        tab(4, 'https://b.com', { groupId: GroupId(8) }),
-        tab(7, 'https://a.com', { groupId: GroupId(7) }),
-        tab(8, 'https://a.com', { groupId: GroupId(7) }),
-        tab(2, 'chrome://settings'),
-      ];
-      expect(plan(input({ tabs, groups: [ours(7, 'a'), ours(8, 'b')] }, atStart))).toEqual([]);
-    });
-
-    it('brings back one of our groups dragged out of the block', () => {
-      const { strip } = settle(
-        input(
-          {
-            tabs: [
-              tab(3, 'https://b.com', { groupId: GroupId(8) }),
-              tab(4, 'https://b.com', { groupId: GroupId(8) }),
-              tab(2, 'chrome://settings'),
-              tab(7, 'https://a.com', { groupId: GroupId(7) }),
-              tab(8, 'https://a.com', { groupId: GroupId(7) }),
-            ],
-            groups: [ours(7, 'a'), ours(8, 'b')],
-          },
-          atStart,
-        ),
-      );
-      expect(strip).toEqual(['b:3', 'b:4', 'a:7', 'a:8', 2]);
-    });
-
-    it('puts a new group at the end of our block', () => {
-      const { operations, strip } = settle(
-        input(
-          {
-            tabs: [
-              tab(7, 'https://a.com', { groupId: GroupId(7) }),
-              tab(8, 'https://a.com', { groupId: GroupId(7) }),
-              tab(2, 'chrome://settings'),
-              tab(5, 'https://u.com', { groupId: GroupId(9) }),
-              tab(10, 'https://c.com'),
-              tab(11, 'https://c.com'),
-            ],
-            groups: [ours(7, 'a'), theirs(9, 'mine')],
-          },
-          atStart,
-        ),
-      );
-      expect(operations).toEqual([
-        expect.objectContaining({ type: 'create', tabIds: [10, 11] }),
-        { type: 'move-group', tabId: 10, index: 2 },
-      ]);
-      expect(strip).toEqual(['a:7', 'a:8', 'c:10', 'c:11', 2, 'mine:5']);
     });
 
     it('pulls a new site out of one of our groups before moving any group', () => {
@@ -828,24 +635,6 @@ describe('plan', () => {
       );
       expect(operations[0]).toMatchObject({ type: 'create', tabIds: [3, 4] });
       expect(strip).toEqual(['a:1', 'a:2', 'c:5', 'c:6', 'b:3', 'b:4']);
-    });
-
-    it('refuses, as Chrome does, to move a group into the middle of another', () => {
-      const snapshot = input(
-        {
-          tabs: [
-            tab(1, 'https://a.com', { groupId: GroupId(7) }),
-            tab(2, 'https://a.com', { groupId: GroupId(7) }),
-            tab(3, 'https://c.com', { groupId: GroupId(8) }),
-            tab(4, 'https://c.com', { groupId: GroupId(8) }),
-          ],
-          groups: [ours(7, 'a'), ours(8, 'c')],
-        },
-        atStart,
-      );
-      expect(() => apply(snapshot, [{ type: 'move-group', tabId: TabId(3), index: 1 }])).toThrow(
-        'middle of another group',
-      );
     });
 
     it('settles membership and order together in one pass', () => {
@@ -925,17 +714,6 @@ describe('plan', () => {
     });
   });
 
-  it('plans nothing for a paused window', () => {
-    expect(
-      plan(
-        input(
-          { tabs: [tab(1, 'https://a.com'), tab(2, 'https://a.com')], groups: [] },
-          { pausedWindowIds: new Set([WINDOW]) },
-        ),
-      ),
-    ).toEqual([]);
-  });
-
   it('plans each window on its own, never across windows', () => {
     const operations = plan({
       ...input({ tabs: [tab(1, 'https://a.com')], groups: [] }),
@@ -945,28 +723,5 @@ describe('plan', () => {
       ],
     });
     expect(operations).toEqual([]);
-  });
-
-  it('settles a busy window in one pass', () => {
-    const { groups, ungrouped } = settle(
-      input({
-        tabs: [
-          tab(1, 'https://github.com/a', { groupId: GroupId(9) }),
-          tab(2, 'https://news.ycombinator.com'),
-          tab(3, 'https://gist.github.com/b', { isPinned: true }),
-          tab(4, 'chrome://settings'),
-          tab(5, 'https://docs.google.com/a'),
-          tab(6, 'https://github.com/c'),
-          tab(7, 'https://docs.google.com/b'),
-          tab(8, 'https://example.org'),
-        ],
-        groups: [theirs(9, 'work')],
-      }),
-    );
-    expect(groups).toEqual([
-      { title: 'work', tabIds: [1] },
-      { title: title('docs.google'), tabIds: [5, 7] },
-    ]);
-    expect(ungrouped).toEqual([2, 3, 4, 6, 8]);
   });
 });

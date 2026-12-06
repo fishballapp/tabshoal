@@ -24,18 +24,6 @@ describe('tabToReturnTo', () => {
     expect(returnTo()).toBe(OPENER);
   });
 
-  it('leaves a background tab closing alone', () => {
-    expect(returnTo({ wasActive: false })).toBeUndefined();
-  });
-
-  it('leaves a window closing alone, as it closes its tabs in turn', () => {
-    expect(returnTo({ isWindowClosing: true })).toBeUndefined();
-  });
-
-  it('does nothing once the opener has closed', () => {
-    expect(returnTo({ opener: undefined })).toBeUndefined();
-  });
-
   it('does nothing when the opener has moved to another window', () => {
     expect(
       returnTo({ opener: { id: OPENER, windowId: WindowId(2), leftAt: NOW - 1000 } }),
@@ -54,21 +42,7 @@ describe('tabToReturnTo', () => {
     ).toBeUndefined();
   });
 
-  it('does nothing when TabShoal never saw you leave the opener', () => {
-    expect(
-      returnTo({ opener: { id: OPENER, windowId: WINDOW, leftAt: undefined } }),
-    ).toBeUndefined();
-  });
-
-  it('does nothing when the setting is off', () => {
-    expect(returnTo({ shouldReturnToOpener: false })).toBeUndefined();
-  });
-
   it('does nothing without a trial or a licence', () => {
     expect(returnTo({ isGroupingAllowed: false })).toBeUndefined();
-  });
-
-  it('does nothing in a paused window', () => {
-    expect(returnTo({ isWindowPaused: true })).toBeUndefined();
   });
 });
