@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deviceTimeZoneId } from './deviceTimeZoneId';
 
+const FIXED_INSTANT = Temporal.Instant.from('2026-06-15T12:00:00Z');
+
 // Only this helper's own read is faked (`Once`): the polyfill validates ids through Intl too.
 const deviceReports = (timeZone: string | undefined, utcOffsetMinutes = 0): void => {
-  const resolved = new Intl.DateTimeFormat().resolvedOptions();
+  const resolved = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' }).resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValueOnce({
     ...resolved,
     // `timeZone` is typed as always present, but older Hermes builds leave it out.
@@ -37,6 +39,6 @@ describe('deviceTimeZoneId', () => {
     deviceReports(reported, utcOffsetMinutes);
     const timeZone = deviceTimeZoneId();
     expect(timeZone).toBe(expected);
-    expect(() => Temporal.Now.zonedDateTimeISO(timeZone)).not.toThrow();
+    expect(FIXED_INSTANT.toZonedDateTimeISO(timeZone).timeZoneId).toBe(expected);
   });
 });

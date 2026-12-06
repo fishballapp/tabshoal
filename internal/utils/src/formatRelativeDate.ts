@@ -42,8 +42,8 @@ export const formatRelativeDate = (
   date: Temporal.Instant,
   now: Temporal.Instant = Temporal.Now.instant(),
   labels: RelativeDateLabels = ZH_HK_RELATIVE_DATE_LABELS,
+  timeZone: string = deviceTimeZoneId(),
 ): string => {
-  const timeZone = deviceTimeZoneId();
   const plainDate = date.toZonedDateTimeISO(timeZone).toPlainDate();
   const diffDays = plainDate.until(now.toZonedDateTimeISO(timeZone).toPlainDate(), {
     largestUnit: 'days',

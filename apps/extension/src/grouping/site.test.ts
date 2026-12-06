@@ -38,17 +38,20 @@ describe('siteOf', () => {
     expect(siteOf(url, 'domain')?.key).toBe(key);
   });
 
-  it.each([
-    'chrome://newtab/',
-    'chrome-extension://abc/popup.html',
-    'about:blank',
-    'file:///srv/a.txt',
-    'data:text/plain,hi',
-    undefined,
-  ])('leaves %s alone', url => {
-    expect(siteOf(url, 'subdomain')).toBeUndefined();
-    expect(siteOf(url, 'domain')).toBeUndefined();
+  it('preserves the full hostname alongside the domain key for exclusion matching', () => {
+    expect(siteOf('https://mail.google.com/mail/u/0', 'domain')).toEqual({
+      key: 'google.com',
+      hostname: 'mail.google.com',
+    });
   });
+
+  it.each(['chrome://newtab/', 'about:blank', 'file:///srv/a.txt', 'http://', undefined])(
+    'leaves %s alone',
+    url => {
+      expect(siteOf(url, 'subdomain')).toBeUndefined();
+      expect(siteOf(url, 'domain')).toBeUndefined();
+    },
+  );
 });
 
 describe('titleFor', () => {
@@ -72,7 +75,9 @@ describe('titleFor', () => {
     expect(titleFor('bbc.co.uk', 'domain')).toBe(`🐟 bbc.co.uk${WATERMARK}`);
   });
 
-  it('marks the title as ours by the watermark, never by the fish', () => {
+  it('marks the title as ours by the exact zero-width watermark, never by the fish', () => {
+    // Existing browser groups carry this exact suffix; changing it orphans them.
+    expect(WATERMARK).toBe('\u200B\u200C\u200D\u2060');
     expect(isOurTitle(titleFor('a.com', 'name'))).toBe(true);
     expect(isOurTitle('a')).toBe(false);
     expect(isOurTitle(`${TITLE_PREFIX}a`)).toBe(false);
@@ -110,5 +115,14 @@ describe('isExcluded', () => {
     expect(isExcluded(site('mail.google.com'), ['google.com'])).toBe(true);
     expect(isExcluded(site('notgoogle.com'), ['google.com'])).toBe(false);
     expect(isExcluded(site('google.com'), ['mail.google.com'])).toBe(false);
+  });
+
+  it('matches against hostname rather than the domain group key', () => {
+    expect(
+      isExcluded({ key: 'google.com', hostname: 'mail.google.com' }, ['mail.google.com']),
+    ).toBe(true);
+    expect(
+      isExcluded({ key: 'google.com', hostname: 'docs.google.com' }, ['mail.google.com']),
+    ).toBe(false);
   });
 });

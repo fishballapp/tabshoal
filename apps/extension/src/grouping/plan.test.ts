@@ -13,7 +13,7 @@ import {
   WindowId,
   type WindowSnapshot,
 } from './plan';
-import { TITLE_PREFIX, WATERMARK } from './site';
+import { colorFor, TITLE_PREFIX, WATERMARK } from './site';
 
 const title = (label: string) => `${TITLE_PREFIX}${label}${WATERMARK}`;
 
@@ -196,7 +196,7 @@ describe('plan', () => {
         windowId: WINDOW,
         tabIds: [1, 2],
         title: title('a'),
-        color: expect.any(String),
+        color: colorFor('a.com'),
         isCollapsed: false,
       },
     ]);
@@ -250,7 +250,7 @@ describe('plan', () => {
   });
 
   it('splits a domain’s group by subdomain, keeping the group for the one holding most of it', () => {
-    const { groups, ungrouped } = settle(
+    const { operations, groups, ungrouped } = settle(
       input({
         tabs: [
           tab(1, 'https://mail.google.com/a', { groupId: GroupId(7) }),
@@ -263,6 +263,11 @@ describe('plan', () => {
         groups: [ours(7, 'google')],
       }),
     );
+    expect(operations).toContainEqual({
+      type: 'update',
+      groupId: GroupId(7),
+      title: title('docs.google'),
+    });
     expect(groups).toEqual([
       { title: title('docs.google'), tabIds: [2, 3, 4] },
       { title: title('mail.google'), tabIds: [1, 5] },
@@ -353,20 +358,31 @@ describe('plan', () => {
     });
 
     it('keeps A’s group for A when the navigated tab would tie it with B', () => {
-      const { groups } = settle(
+      // Place B before A so strip order cannot mask a missing title-match tiebreaker.
+      const { operations, groups } = settle(
         input({
           tabs: [
-            tab(1, 'https://a.com', { groupId: GroupId(7) }),
-            tab(2, 'https://a.com', { groupId: GroupId(7) }),
-            tab(3, 'https://b.com', { groupId: GroupId(7) }),
-            tab(4, 'https://b.com', { groupId: GroupId(7) }),
+            tab(1, 'https://b.com', { groupId: GroupId(7) }),
+            tab(2, 'https://b.com', { groupId: GroupId(7) }),
+            tab(3, 'https://a.com', { groupId: GroupId(7) }),
+            tab(4, 'https://a.com', { groupId: GroupId(7) }),
           ],
           groups: [ours(7, 'a')],
         }),
       );
+      expect(operations).toEqual([
+        {
+          type: 'create',
+          windowId: WINDOW,
+          tabIds: [1, 2],
+          title: title('b'),
+          color: colorFor('b.com'),
+          isCollapsed: false,
+        },
+      ]);
       expect(groups).toEqual([
-        { title: title('a'), tabIds: [1, 2] },
-        { title: title('b'), tabIds: [3, 4] },
+        { title: title('a'), tabIds: [3, 4] },
+        { title: title('b'), tabIds: [1, 2] },
       ]);
     });
 
@@ -400,7 +416,7 @@ describe('plan', () => {
   });
 
   it('merges two of our groups for the same site into the larger', () => {
-    const { groups } = settle(
+    const { operations, groups } = settle(
       input({
         tabs: [
           tab(1, 'https://a.com', { groupId: GroupId(7) }),
@@ -410,6 +426,7 @@ describe('plan', () => {
         groups: [ours(7, 'a'), ours(8, 'a')],
       }),
     );
+    expect(operations).toEqual([{ type: 'move', groupId: GroupId(8), tabIds: [TabId(1)] }]);
     expect(groups).toEqual([{ title: title('a'), tabIds: [1, 2, 3] }]);
   });
 
@@ -509,7 +526,7 @@ describe('plan', () => {
         ),
       );
       expect(operations).toEqual([
-        { type: 'update', groupId: 7, title: title('a'), color: expect.any(String) },
+        { type: 'update', groupId: 7, title: title('a'), color: colorFor('a.com') },
       ]);
       expect(groups).toEqual([{ title: title('a'), tabIds: [1, 2] }]);
     });

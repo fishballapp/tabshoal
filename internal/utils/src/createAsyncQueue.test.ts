@@ -5,19 +5,32 @@ describe('createAsyncQueue', () => {
   it('runs tasks strictly in enqueue order, one at a time', async () => {
     const enqueue = createAsyncQueue();
     const events: string[] = [];
+    const firstStarted = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
+
     const first = enqueue(async () => {
       events.push('a:start');
-      await new Promise(resolve => setTimeout(resolve, 20));
+      firstStarted.resolve();
+      await releaseFirst.promise;
       events.push('a:end');
       return 'a';
     });
-    const second = enqueue(async () => {
-      events.push('b:start');
-      events.push('b:end');
+    const second = enqueue(() => {
+      events.push('b:start', 'b:end');
       return 'b';
     });
-    await expect(Promise.all([first, second])).resolves.toEqual(['a', 'b']);
-    expect(events).toEqual(['a:start', 'a:end', 'b:start', 'b:end']);
+    const third = enqueue(() => {
+      events.push('c:start', 'c:end');
+      return 'c';
+    });
+
+    await firstStarted.promise;
+    await Promise.resolve();
+    expect(events).toEqual(['a:start']);
+
+    releaseFirst.resolve();
+    await expect(Promise.all([first, second, third])).resolves.toEqual(['a', 'b', 'c']);
+    expect(events).toEqual(['a:start', 'a:end', 'b:start', 'b:end', 'c:start', 'c:end']);
   });
 
   it('propagates a rejection to its caller without wedging the queue', async () => {

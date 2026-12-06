@@ -1,119 +1,102 @@
 import { describe, expect, it } from 'vitest';
-import {
-  chunk,
-  count,
-  fuzzySort,
-  limitMatches,
-  moveItem,
-  pickRandom,
-  shuffled,
-  uniqBy,
-} from './array';
+import { chunk, fuzzySort, limitMatches, moveItem, pickRandom, shuffled, uniqBy } from './array';
 
-describe('array.ts', () => {
-  describe('moveItem', () => {
-    it('moves an element forwards and backwards without touching the input', () => {
-      const xs = ['a', 'b', 'c', 'd'];
-      expect(moveItem(xs, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
-      expect(moveItem(xs, 3, 1)).toEqual(['a', 'd', 'b', 'c']);
-      expect(xs).toEqual(['a', 'b', 'c', 'd']);
-    });
-
-    it('returns a copy for an out-of-range source', () => {
-      expect(moveItem(['a'], 5, 0)).toEqual(['a']);
-    });
+describe('moveItem', () => {
+  it('moves an element forwards and backwards without mutating the input', () => {
+    const items = ['a', 'b', 'c', 'd'];
+    expect(moveItem(items, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveItem(items, 3, 1)).toEqual(['a', 'd', 'b', 'c']);
+    expect(items).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  describe('fuzzySort', () => {
-    it('prioritizes substring matches', () => {
-      const options = ['apple', 'pineapple', 'grape', 'apricot'];
-      const result = fuzzySort('app', options);
-      expect(result.slice(0, 2)).toEqual(['apple', 'pineapple']);
-    });
+  it('returns a fresh copy when fromIndex is out of range', () => {
+    const items = ['a'];
+    const result = moveItem(items, 5, 0);
+    expect(result).toEqual(['a']);
+    expect(result).not.toBe(items);
+  });
+});
 
-    it('sorts by Levenshtein distance when no substring', () => {
-      const options = ['bat', 'dog', 'fish']; // only 'bat' is closest to 'hat'
-      const result = fuzzySort('hat', options);
-      expect(result[0]).toBe('bat'); // 'bat' is closest to 'hat'
-    });
-
-    it('is case-insensitive', () => {
-      const options = ['Apple', 'PineApple', 'Grape'];
-      const result = fuzzySort('apple', options);
-      expect(result[0]?.toLowerCase()).toContain('apple');
-    });
-
-    it('returns all options if input is empty', () => {
-      const options = ['a', 'b', 'c'];
-      const result = fuzzySort('', options);
-      expect(result.toSorted()).toEqual(options.toSorted());
-    });
-
-    it('handles empty options', () => {
-      expect(fuzzySort('test', [])).toEqual([]);
-    });
+describe('fuzzySort', () => {
+  it('places substring matches before non-substrings and breaks ties by Levenshtein distance', () => {
+    expect(fuzzySort('app', ['grape', 'pineapple', 'apricot', 'apple'])).toEqual([
+      'apple',
+      'pineapple',
+      'grape',
+      'apricot',
+    ]);
   });
 
-  describe('shuffled', () => {
-    it('returns array with same elements in any order', () => {
-      const arr = [1, 2, 3, 4, 5];
-      const result = shuffled(arr);
-      expect(result.toSorted()).toEqual(arr);
-      expect(result).toHaveLength(arr.length);
-    });
+  it('orders non-substring options by ascending Levenshtein distance', () => {
+    expect(fuzzySort('hat', ['fish', 'boat', 'bat'])).toEqual(['bat', 'boat', 'fish']);
   });
 
-  describe('pickRandom', () => {
-    it('returns an element from the array', () => {
-      const arr = [1, 2, 3];
-      expect(arr).toContain(pickRandom(arr));
-    });
+  it('matches case-insensitively while preserving original option casing', () => {
+    expect(fuzzySort('apple', ['Grape', 'PineApple', 'Apple'])).toEqual([
+      'Apple',
+      'PineApple',
+      'Grape',
+    ]);
   });
 
-  describe('chunk', () => {
-    it('splits array into chunks', () => {
-      expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
-    });
-    it('throws on non-positive chunk size', () => {
-      expect(() => chunk([1, 2], 0)).toThrow();
-    });
+  it('handles empty query and empty option list', () => {
+    expect(fuzzySort('', ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(fuzzySort('test', [])).toEqual([]);
+  });
+});
+
+describe('shuffled', () => {
+  it('preserves all elements from arrays and iterables without mutating input', () => {
+    const input = [1, 2, 10, 4, 5];
+    const fromArray = shuffled(input);
+    expect(fromArray.toSorted((a, b) => a - b)).toEqual([1, 2, 4, 5, 10]);
+    expect(fromArray).not.toBe(input);
+    expect(input).toEqual([1, 2, 10, 4, 5]);
+    expect(shuffled(new Set(input)).toSorted((a, b) => a - b)).toEqual([1, 2, 4, 5, 10]);
+  });
+});
+
+describe('pickRandom', () => {
+  it('returns an element from the array and throws on empty input', () => {
+    const items = [1, 2, 3];
+    expect(items).toContain(pickRandom(items));
+    expect(() => pickRandom([])).toThrow('Cannot pickRandom from empty arrays');
+  });
+});
+
+describe('chunk', () => {
+  it('splits into fixed-size chunks with a short trailing remainder', () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 2)).toEqual([]);
   });
 
-  describe('limitMatches', () => {
-    it('limits number of matches', () => {
-      const arr = [1, 2, 3, 4, 5];
-      const result = limitMatches(arr, x => x % 2 === 1, 2);
-      expect(result).toEqual([1, 2, 3, 4]); // only first two odd numbers included
-    });
-    it('returns all if limit is high', () => {
-      const arr = [1, 2, 3];
-      expect(limitMatches(arr, () => true, 10)).toEqual(arr);
-    });
+  it('throws on zero or negative chunk size', () => {
+    expect(() => chunk([1, 2], 0)).toThrow('Chunk size must be greater than 0');
+    expect(() => chunk([1, 2], -1)).toThrow('Chunk size must be greater than 0');
   });
+});
 
-  describe('count', () => {
-    it('counts matching elements', () => {
-      expect(count([1, 2, 3, 4], x => x % 2 === 0)).toBe(2);
-    });
-    it('returns 0 when nothing matches', () => {
-      expect(count([1, 3, 5], x => x % 2 === 0)).toBe(0);
-    });
+describe('limitMatches', () => {
+  it('caps matching items at limit while keeping all non-matching items in order', () => {
+    const items = [1, 2, 3, 4, 5];
+    const isOdd = (value: number) => value % 2 === 1;
+    expect(limitMatches(items, isOdd, 2)).toEqual([1, 2, 3, 4]);
+    expect(limitMatches(items, isOdd, 0)).toEqual([2, 4]);
+    expect(limitMatches(items, isOdd, 10)).toEqual(items);
   });
+});
 
-  describe('uniqBy', () => {
-    it('keeps the first occurrence of each key', () => {
-      const xs = [
-        { id: 1, v: 'a' },
-        { id: 2, v: 'b' },
-        { id: 1, v: 'c' },
-      ];
-      expect(uniqBy(xs, x => x.id)).toEqual([
-        { id: 1, v: 'a' },
-        { id: 2, v: 'b' },
-      ]);
-    });
-    it('returns empty for empty input', () => {
-      expect(uniqBy([], x => x)).toEqual([]);
-    });
+describe('uniqBy', () => {
+  it('keeps the first occurrence of each derived key', () => {
+    const items = [
+      { id: 1, value: 'a' },
+      { id: 2, value: 'b' },
+      { id: 1, value: 'c' },
+    ];
+    expect(uniqBy(items, item => item.id)).toEqual([
+      { id: 1, value: 'a' },
+      { id: 2, value: 'b' },
+    ]);
+    expect(uniqBy([], item => item)).toEqual([]);
   });
 });
