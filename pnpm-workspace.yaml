@@ -12,7 +12,6 @@ overrides:
   "@types/node": "catalog:"
 allowBuilds:
   "@biomejs/biome": true
-  esbuild: true
   sharp: false
 catalog:
   "@base-ui/react": ^1.8.0
