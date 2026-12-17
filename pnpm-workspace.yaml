@@ -6,33 +6,32 @@ packages:
 autoInstallPeers: true
 strictPeerDependencies: false
 minimumReleaseAge: 10080
+catalogMode: strict
+cleanupUnusedCatalogs: true
 overrides:
   "@types/node": "catalog:"
 allowBuilds:
   "@biomejs/biome": true
   sharp: false
 catalog:
-  mode: strict
-  unused: prune
-  entries:
-    "@base-ui/react": ^1.8.0
-    "@biomejs/biome": ^2.6.9
-    "@tailwindcss/vite": ^4.3.3
-    "@types/chrome": ^0.3.4
-    "@types/node": ^26.6.11
-    "@vitejs/plugin-react": ^6.1.1
-    class-variance-authority: ^0.7.1
-    cn: ^0.4.0
-    effect: 4.2.1
-    quansync: ^1.0.0
-    sharp: ^0.35.5
-    tailwindcss: ^4.3.3
-    temporal-polyfill: ^1.0.8
-    tldts: ^7.4.16
-    type-fest: ^5.9.0
-    typescript: ~7.0.2
-    vite: ^8.4.0
-    vitest: ^5.1.2
+  "@base-ui/react": ^1.8.0
+  "@biomejs/biome": ^2.6.9
+  "@tailwindcss/vite": ^4.3.3
+  "@types/chrome": ^0.3.4
+  "@types/node": ^26.6.11
+  "@vitejs/plugin-react": ^6.1.1
+  class-variance-authority: ^0.7.1
+  cn: ^0.4.0
+  effect: 4.2.1
+  quansync: ^1.0.0
+  sharp: ^0.35.5
+  tailwindcss: ^4.3.3
+  temporal-polyfill: ^1.0.8
+  tldts: ^7.4.16
+  type-fest: ^5.9.0
+  typescript: ~7.0.2
+  vite: ^8.4.0
+  vitest: ^5.1.2
 catalogs:
   web:
     "@types/react": ^19.3.0
